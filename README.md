@@ -250,3 +250,9 @@ and persistence codec. The plugin module is adapters around it:
 CI runs the Plugin Verifier against the declared 2025.2 floor and the
 newest released IntelliJ IDEA.
 Releases are tags (`v*`).
+
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how a
+change gets in and what to expect from us; [AGENTS.md](AGENTS.md) holds
+the project conventions for you and your coding agent.
