@@ -14,6 +14,7 @@ History before 0.1.19 lives in git tags.
   on for every project that hasn't chosen yet, new projects and
   worktrees included. A project that flips the toggle keeps its own
   choice.
+- A comment on a selection over several lines now covers the whole block: the agent reads every selected line, and a bar in the gutter marks the lines the thread is about.
 
 ### Changed
 
