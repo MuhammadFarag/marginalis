@@ -15,6 +15,9 @@ History before 0.1.19 lives in git tags.
 - The 12-hour clock on messages and walkthrough titles speaks the IDE's
   language. On a system set to another language, an English IDE now
   shows "6:14 PM" instead of the system's word for afternoon.
+- A diff of your local changes in Unified view shows the thread icons
+  in its gutter, as the side-by-side view does, and clicking one opens
+  the thread there.
 
 ## [0.2.11] - 2026-11-14
 
