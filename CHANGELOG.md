@@ -7,6 +7,13 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Added
+
+- Tidy the editor after a walkthrough in one go. Select several threads in
+  the Margin tool window, right-click and choose Minimize: their panels
+  close in every editor and only the gutter icons stay. The item is greyed
+  out when none of the selected threads is open.
+
 ## [0.2.11] - 2026-11-14
 
 Thanks to [@schrek1](https://github.com/schrek1) for the Margin tab choice, the plain-text fallback and the keep-open stepping in this release.
