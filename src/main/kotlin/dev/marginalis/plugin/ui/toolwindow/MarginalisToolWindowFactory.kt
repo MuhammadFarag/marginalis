@@ -72,6 +72,7 @@ import dev.marginalis.plugin.ui.ProjectLiveAction
 import dev.marginalis.plugin.ui.RELAYED_STAYS_DELETED
 import dev.marginalis.plugin.ui.StopAgentsGroup
 import dev.marginalis.plugin.ui.SubmitRoundAction
+import dev.marginalis.plugin.ui.ThreadInlayManager
 import dev.marginalis.plugin.ui.WalkthroughNavigator
 import dev.marginalis.plugin.ui.tab.ProjectTab
 import java.awt.BorderLayout
@@ -465,12 +466,13 @@ internal class MarginalisToolWindowPanel(private val project: Project) :
         })
         tree.addMouseListener(object : PopupHandler() {
             override fun invokePopup(comp: java.awt.Component, x: Int, y: Int) {
-                val path = tree.getPathForLocation(x, y) ?: return
+                val path = rowPathAt(y) ?: return
                 val node = path.lastPathComponent as? DefaultMutableTreeNode ?: return
-                val clickedASelectedThread = node.userObject is NodeData.ThreadNode && tree.isPathSelected(path)
-                if (!clickedASelectedThread) tree.selectionPath = path
+                if (!tree.isPathSelected(path)) tree.selectionPath = path
                 val selectedThreads = selectedThreads()
-                val menu = if (selectedThreads.size > 1) severalThreadsMenu(selectedThreads) else buildContextMenu(node)
+                // A section header keeps its own menu: it already acts on everything beneath it, Resolve Walkthrough included.
+                val actsOnSelection = node.userObject !is NodeData.Section && tree.selectionCount > 1 && selectedThreads.size > 1
+                val menu = if (actsOnSelection) severalThreadsMenu(selectedThreads) else buildContextMenu(node)
                 menu?.show(comp, x, y)
             }
         })
@@ -556,9 +558,18 @@ internal class MarginalisToolWindowPanel(private val project: Project) :
         return (node.userObject as? NodeData.ThreadNode)?.thread
     }
 
+    /** The row under `y` across the tree's full width; `getPathForLocation` misses the indent and the space after the text. */
+    private fun rowPathAt(y: Int): TreePath? {
+        val row = tree.getClosestRowForLocation(0, y)
+        val bounds = tree.getRowBounds(row) ?: return null
+        return if (y >= bounds.y && y < bounds.y + bounds.height) tree.getPathForRow(row) else null
+    }
+
+    /** The selected thread rows plus every thread under a selected file, folder or section row. */
     private fun selectedThreads(): List<CommentThread> =
         tree.selectionPaths.orEmpty()
-            .mapNotNull { ((it.lastPathComponent as? DefaultMutableTreeNode)?.userObject as? NodeData.ThreadNode)?.thread }
+            .mapNotNull { it.lastPathComponent as? DefaultMutableTreeNode }
+            .flatMap(::threadsUnder)
             .distinctBy { it.id }
 
     private fun threadsUnder(node: DefaultMutableTreeNode): List<CommentThread> =
@@ -576,6 +587,7 @@ internal class MarginalisToolWindowPanel(private val project: Project) :
                 val thread = data.thread
                 menu.add(JMenuItem("Navigate").apply { addActionListener { navigateTo(thread) } })
                 markReadOrUnreadItem(listOf(thread))?.let(menu::add)
+                menu.add(minimizeItem(listOf(thread)))
                 if (thread.status is ThreadStatus.Resolved) {
                     menu.add(JMenuItem("Reopen").apply {
                         addActionListener {
@@ -600,13 +612,17 @@ internal class MarginalisToolWindowPanel(private val project: Project) :
                         addActionListener { FileLevelThreads.startDraft(project, data.path) }
                     })
                 }
+                markReadOrUnreadItem(threads)?.let(menu::add)
+                menu.add(minimizeItem(threads))
                 addResolveAndDeleteAll(menu, threads)
             }
             is NodeData.Section -> {
-                val walkthrough = data.walkthrough ?: return null
-                menu.add(JMenuItem("Resolve Walkthrough").apply { addActionListener { resolveWalkthrough(walkthrough) } })
+                menu.add(minimizeItem(threadsUnder(node)))
+                data.walkthrough?.let { walkthrough ->
+                    menu.add(JMenuItem("Resolve Walkthrough").apply { addActionListener { resolveWalkthrough(walkthrough) } })
+                }
             }
-            else -> return null
+            else -> menu.add(minimizeItem(threadsUnder(node)))
         }
         return menu
     }
@@ -636,9 +652,13 @@ internal class MarginalisToolWindowPanel(private val project: Project) :
     private fun severalThreadsMenu(threads: List<CommentThread>): JPopupMenu {
         val menu = JPopupMenu()
         markReadOrUnreadItem(threads)?.let(menu::add)
+        menu.add(minimizeItem(threads))
         addResolveAndDeleteAll(menu, threads)
         return menu
     }
+
+    private fun minimizeItem(threads: List<CommentThread>): JMenuItem =
+        JMenuItem("Minimize").apply { addActionListener { ThreadInlayManager.closeInEveryEditor(project, threads) } }
 
     private fun addResolveAndDeleteAll(menu: JPopupMenu, threads: List<CommentThread>) {
         val open = threads.filter { it.status !is ThreadStatus.Resolved }

@@ -1,10 +1,13 @@
 package dev.marginalis.plugin.ui.toolwindow
 
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.util.ui.UIUtil
 import dev.marginalis.plugin.testing.MarginToolWindow.Companion.NO
 import dev.marginalis.plugin.testing.MarginToolWindow.Companion.YES
 import dev.marginalis.plugin.testing.Relays
+import dev.marginalis.plugin.ui.ThreadInlayManager
 import dev.marginalis.plugin.ui.ThreadPanel
 import dev.marginalis.plugin.ui.tab.MarginFile
 import dev.marginalis.plugin.ui.tab.ProjectTabState
@@ -203,7 +206,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         sample()
         val id = agent.addOnLine(14, "body" to "Look here")
 
-        assertEquals(listOf("Navigate", "Mark as Read", "Resolve", "Delete…"), window.contextMenu("Look here"))
+        assertEquals(listOf("Navigate", "Mark as Read", "Minimize", "Resolve", "Delete…"), window.contextMenu("Look here"))
         window.chooseFromContextMenu("Look here", "Navigate")
         assertEquals("Sample.kt", openFile())
         assertEquals(14, caretLine())
@@ -214,7 +217,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.toggleFolding("src", under = "Resolved")
         window.toggleFolding("Sample.kt", under = "Resolved")
 
-        assertEquals(listOf("Navigate", "Mark as Read", "Reopen", "Delete…"), window.contextMenu("Look here"))
+        assertEquals(listOf("Navigate", "Mark as Read", "Minimize", "Reopen", "Delete…"), window.contextMenu("Look here"))
         window.rebuiltBy { window.chooseFromContextMenu("Look here", "Reopen") }
         assertEquals("open", status(id))
         assertEquals("Open  1", window.rows().first())
@@ -225,7 +228,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         sample()
         val id = agent.addOnLine(14, "intent" to "fyi", "body" to "Look here")
         user.read(id)
-        assertEquals(listOf("Navigate", "Mark as Unread", "Resolve", "Delete…"), window.contextMenu("Look here"))
+        assertEquals(listOf("Navigate", "Mark as Unread", "Minimize", "Resolve", "Delete…"), window.contextMenu("Look here"))
 
         // WHEN - the user marks it unread
         window.rebuiltBy { window.chooseFromContextMenu("Look here", "Mark as Unread") }
@@ -233,7 +236,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         // THEN - it is new and the user's move again, as when it arrived, and the entry now reads Mark as Read
         assertEquals(1, user.thread(id).unreadByUserCount())
         assertEquals("✉ L14  Look here", window.rows().last())
-        assertEquals(listOf("Navigate", "Mark as Read", "Resolve", "Delete…"), window.contextMenu("Look here"))
+        assertEquals(listOf("Navigate", "Mark as Read", "Minimize", "Resolve", "Delete…"), window.contextMenu("Look here"))
 
         window.rebuiltBy { window.chooseFromContextMenu("Look here", "Mark as Read") }
         assertEquals(0, user.thread(id).unreadByUserCount())
@@ -243,7 +246,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         sample()
         user.comment(SAMPLE, 14, "Note to self")
 
-        assertEquals(listOf("Navigate", "Resolve", "Delete…"), window.contextMenu("Note to self"))
+        assertEquals(listOf("Navigate", "Minimize", "Resolve", "Delete…"), window.contextMenu("Note to self"))
     }
 
     fun testWithSeveralThreadsSelectedTheReadMarkActsOnAllOfThem() {
@@ -261,7 +264,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.rebuiltBy { window.chooseFromContextMenu("second", "Mark as Unread") }
 
         // THEN - the menu spoke for both, and both are unread
-        assertEquals(listOf("Mark as Unread", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), offered)
+        assertEquals(listOf("Mark as Unread", "Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), offered)
         assertEquals(listOf(1, 1), listOf(first, second).map { user.thread(it).unreadByUserCount() })
     }
 
@@ -281,6 +284,101 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         assertEquals(listOf(0, 0), listOf(read, unread).map { user.thread(it).unreadByUserCount() })
     }
 
+    fun testMinimizingANonContiguousSelectionClosesExactlyItsPanelsInEveryEditor() {
+        // GIVEN - three thread panels open, the first and third selected around the second, the third also in a split
+        sample()
+        val first = agent.addOnLine(3, "body" to "first")
+        val second = agent.addOnLine(6, "body" to "second")
+        val third = agent.addOnLine(9, "body" to "third")
+        user.open(first)
+        val editor = user.editor()
+        listOf(second, third).forEach { ThreadInlayManager.open(project, editor, user.thread(it)) }
+        val other = EditorFactory.getInstance().createEditor(editor.document, project)
+        try {
+            ThreadInlayManager.open(project, other, user.thread(third))
+            window.select("first")
+            window.selectAlso("third")
+
+            // WHEN - the user minimizes the selection from the tree
+            window.chooseFromContextMenu("third", "Minimize")
+
+            // THEN - only the skipped second panel stays, and the split lost its panel too
+            assertEquals(listOf(second), ThreadInlayManager.openThreadIds(editor))
+            assertEquals(emptyList<String>(), ThreadInlayManager.openThreadIds(other))
+        } finally {
+            ThreadInlayManager.disposeAll()
+            EditorFactory.getInstance().releaseEditor(other)
+        }
+    }
+
+    fun testMinimizingASelectionAcrossTwoFilesClosesThePanelsInBoth() {
+        // GIVEN - an open panel in each of two files is selected, a second panel in the first file is not
+        val alpha = sample("Alpha.kt")
+        val beta = sample("Beta.kt")
+        val inAlpha = agent.addOnLine(3, "body" to "alpha note", file = alpha)
+        val kept = agent.addOnLine(9, "body" to "kept note", file = alpha)
+        val inBeta = agent.addOnLine(3, "body" to "beta note", file = beta)
+        val editors = EditorFactory.getInstance()
+        val alphaEditor = editors.createEditor(documentOf(alpha), project)
+        val betaEditor = editors.createEditor(documentOf(beta), project)
+        try {
+            listOf(inAlpha, kept).forEach { ThreadInlayManager.open(project, alphaEditor, user.thread(it)) }
+            ThreadInlayManager.open(project, betaEditor, user.thread(inBeta))
+            window.select("alpha note")
+            window.selectAlso("beta note")
+
+            // WHEN - the user minimizes the selection from the tree
+            window.chooseFromContextMenu("beta note", "Minimize")
+
+            // THEN - both files lost the selected panel, the unselected one stays
+            assertEquals(listOf(kept), ThreadInlayManager.openThreadIds(alphaEditor))
+            assertEquals(emptyList<String>(), ThreadInlayManager.openThreadIds(betaEditor))
+        } finally {
+            ThreadInlayManager.disposeAll()
+            listOf(alphaEditor, betaEditor).forEach(editors::releaseEditor)
+        }
+    }
+
+    private fun documentOf(path: String) =
+        FileDocumentManager.getInstance().getDocument(myFixture.findFileInTempDir(path))!!
+
+    fun testMinimizeIsOfferedWhenNoSelectedThreadIsOpen() {
+        // GIVEN - only the third thread's panel is open, the first two are selected
+        sample()
+        agent.addOnLine(3, "body" to "first")
+        agent.addOnLine(6, "body" to "second")
+        user.open(agent.addOnLine(9, "body" to "third"))
+        window.select("first")
+        window.selectAlso("second")
+
+        // WHEN - the user opens the selection's menu
+        val enabled = window.isContextMenuItemEnabled("second", "Minimize")
+
+        // THEN - Minimize can be chosen anyway
+        assertTrue(enabled)
+        ThreadInlayManager.disposeAll()
+    }
+
+    fun testMinimizingASelectionSkipsPanelsThatAreAlreadyClosed() {
+        // GIVEN - the first panel is open, the second already closed, both selected; the third is open but not selected
+        sample()
+        val first = agent.addOnLine(3, "body" to "first")
+        agent.addOnLine(6, "body" to "second")
+        val third = agent.addOnLine(9, "body" to "third")
+        user.open(first)
+        val editor = user.editor()
+        ThreadInlayManager.open(project, editor, user.thread(third))
+        window.select("first")
+        window.selectAlso("second")
+
+        // WHEN - the user minimizes the selection
+        window.chooseFromContextMenu("second", "Minimize")
+
+        // THEN - the open selected panel closed, the unselected one stays
+        assertEquals(listOf(third), ThreadInlayManager.openThreadIds(editor))
+        ThreadInlayManager.disposeAll()
+    }
+
     fun testRightClickingOutsideTheSelectionActsOnTheClickedThreadOnly() {
         sample()
         agent.addOnLine(3, "body" to "first")
@@ -289,19 +387,67 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.select("first")
         window.selectAlso("second")
 
-        assertEquals(listOf("Navigate", "Mark as Read", "Resolve", "Delete…"), window.contextMenu("third"))
+        assertEquals(listOf("Navigate", "Mark as Read", "Minimize", "Resolve", "Delete…"), window.contextMenu("third"))
     }
 
-    fun testRightClickingAFileRowInsideAThreadSelectionOffersTheFilesMenu() {
+    fun testRightClickingAFileRowInsideASelectionActsOnEveryThreadInTheSelection() {
+        // GIVEN - the file row and both its threads are selected
         sample()
         agent.addOnLine(3, "body" to "first")
         agent.addOnLine(6, "body" to "second")
-        window.select("first")
+        window.select("Sample.kt")
+        window.selectAlso("first")
         window.selectAlso("second")
-        window.selectAlso("Sample.kt")
 
-        assertEquals(listOf("Comment on File", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("Sample.kt"))
-        assertEquals(listOf("Open  2", "src  2", "Sample.kt ✉2"), window.selectedPath())
+        // WHEN - the user right-clicks the file row
+        val offered = window.contextMenu("Sample.kt")
+
+        // THEN - the menu speaks for the two threads once each, not for the file alone
+        assertEquals(listOf("Mark as Read", "Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), offered)
+    }
+
+    fun testRightClickingTheEmptyPartOfASelectedRowOpensTheSelectionsMenu() {
+        // GIVEN - the file row and both its threads are selected
+        sample()
+        agent.addOnLine(3, "body" to "first")
+        agent.addOnLine(6, "body" to "second")
+        window.select("Sample.kt")
+        window.selectAlso("first")
+        window.selectAlso("second")
+
+        // WHEN - the user right-clicks a thread's row beyond its text
+        val offered = window.contextMenuRightOfText("first")
+
+        // THEN - the selection's menu opens as on the text itself
+        assertEquals(listOf("Mark as Read", "Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), offered)
+    }
+
+    fun testMinimizingFromAFolderRowInsideASelectionClosesThePanelsOfTheWholeSelection() {
+        // GIVEN - the src folder and a thread outside it are selected, each with an open panel; a third panel is not selected
+        sample()
+        sample("docs/Notes.kt")
+        val inSrc = agent.addOnLine(3, "body" to "src note")
+        val inDocs = agent.addOnLine(3, "body" to "docs note", file = "docs/Notes.kt")
+        val unselected = agent.addOnLine(6, "body" to "kept note", file = "docs/Notes.kt")
+        val editors = EditorFactory.getInstance()
+        val srcEditor = editors.createEditor(documentOf(SAMPLE), project)
+        val docsEditor = editors.createEditor(documentOf("docs/Notes.kt"), project)
+        try {
+            ThreadInlayManager.open(project, srcEditor, user.thread(inSrc))
+            listOf(inDocs, unselected).forEach { ThreadInlayManager.open(project, docsEditor, user.thread(it)) }
+            window.select("src  1")
+            window.selectAlso("docs note")
+
+            // WHEN - the user minimizes from the folder row
+            window.chooseFromContextMenu("src  1", "Minimize")
+
+            // THEN - the folder's panel and the selected docs panel closed, the unselected one stays
+            assertEquals(emptyList<String>(), ThreadInlayManager.openThreadIds(srcEditor))
+            assertEquals(listOf(unselected), ThreadInlayManager.openThreadIds(docsEditor))
+        } finally {
+            ThreadInlayManager.disposeAll()
+            listOf(srcEditor, docsEditor).forEach(editors::releaseEditor)
+        }
     }
 
     fun testRightClickingAWalkthroughHeaderInsideASelectionStillOffersResolveWalkthrough() {
@@ -312,7 +458,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.selectAlso("Step two")
         window.selectAlso("tour  2")
 
-        assertEquals(listOf("Resolve Walkthrough"), window.contextMenu("tour  2"))
+        assertEquals(listOf("Minimize", "Resolve Walkthrough"), window.contextMenu("tour  2"))
     }
 
     fun testAMixedSelectionCountsOnlyOpenThreadsToResolveButAllToDelete() {
@@ -325,7 +471,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.select("first")
         window.selectAlso("done")
 
-        assertEquals(listOf("Mark as Read", "Resolve 1 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("done"))
+        assertEquals(listOf("Mark as Read", "Minimize", "Resolve 1 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("done"))
     }
 
     fun testASelectionOfOnlyYourOwnThreadsOffersNoReadMark() {
@@ -335,7 +481,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.select("Note to self")
         window.selectAlso("Another note")
 
-        assertEquals(listOf("Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("Another note"))
+        assertEquals(listOf("Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("Another note"))
     }
 
     fun testDeletingFromAThreadsContextMenuAsksFirst() {
@@ -372,7 +518,7 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         val done = agent.addOnLine(9, "body" to "done")
         agent.post("comment_resolve", "thread_id" to done)
 
-        assertEquals(listOf("Comment on File", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("Sample.kt"))
+        assertEquals(listOf("Comment on File", "Mark as Read", "Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("Sample.kt"))
 
         window.chooseFromContextMenu("Sample.kt", "Comment on File")
         assertEquals("Sample.kt", openFile())
@@ -406,13 +552,36 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         agent.addOnLine(3, "body" to "first")
         agent.addOnLine(6, "body" to "second", file = "src/deeper/Other.kt")
 
-        assertEquals(listOf("Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("src  2"))
-        assertEquals(listOf("Resolve 1 Open Thread(s)…", "Delete 1 Thread(s)…"), window.contextMenu("deeper"))
+        assertEquals(listOf("Mark as Read", "Minimize", "Resolve 2 Open Thread(s)…", "Delete 2 Thread(s)…"), window.contextMenu("src  2"))
+        assertEquals(listOf("Mark as Read", "Minimize", "Resolve 1 Open Thread(s)…", "Delete 1 Thread(s)…"), window.contextMenu("deeper"))
 
         val asked = window.chooseFromContextMenu("src  2", "Delete 2 Thread(s)…", answer = YES)
 
         assertEquals("Delete 2 thread(s)? Unlike resolving, deletion keeps no record. This cannot be undone.", asked)
         assertEquals(emptyList<String>(), agent.ids())
+    }
+
+    fun testAFoldersContextMenuMinimizesEveryOpenPanelBeneathIt() {
+        // GIVEN - open panels in two files under src, and one in a file outside it
+        sample()
+        sample("src/deeper/Other.kt")
+        sample("docs/Notes.kt")
+        val inSample = agent.addOnLine(3, "body" to "sample note")
+        val inOther = agent.addOnLine(3, "body" to "other note", file = "src/deeper/Other.kt")
+        val outside = agent.addOnLine(3, "body" to "outside note", file = "docs/Notes.kt")
+        val editors = EditorFactory.getInstance()
+        val opened = listOf(SAMPLE to inSample, "src/deeper/Other.kt" to inOther, "docs/Notes.kt" to outside)
+            .map { (file, thread) -> editors.createEditor(documentOf(file), project).also { ThreadInlayManager.open(project, it, user.thread(thread)) } }
+        try {
+            // WHEN - the user minimizes from the src folder's row
+            window.chooseFromContextMenu("src  2", "Minimize")
+
+            // THEN - both panels under src are closed, the one outside it stays
+            assertEquals(listOf(emptyList(), emptyList(), listOf(outside)), opened.map(ThreadInlayManager::openThreadIds))
+        } finally {
+            ThreadInlayManager.disposeAll()
+            opened.forEach(editors::releaseEditor)
+        }
     }
 
     fun testAResolvedFilesContextMenuOffersOnlyCommentingAndDeleting() {
@@ -422,16 +591,16 @@ class ToolWindowActionsTest : ToolWindowTestCase() {
         window.toggleFolding("Resolved")
         window.toggleFolding("src", under = "Resolved")
 
-        assertEquals(listOf("Comment on File", "Delete 1 Thread(s)…"), window.contextMenu("Sample.kt"))
+        assertEquals(listOf("Comment on File", "Mark as Read", "Minimize", "Delete 1 Thread(s)…"), window.contextMenu("Sample.kt"))
     }
 
-    fun testSectionAndProjectRowsHaveNoContextMenu() {
+    fun testSectionAndProjectRowsOfferMinimize() {
         sample()
         agent.add("body" to "project wide")
 
-        assertEquals(emptyList<String>(), window.contextMenu("Open"))
-        assertEquals(emptyList<String>(), window.contextMenu("Project  1"))
-        assertEquals(listOf("Navigate", "Mark as Read", "Resolve", "Delete…"), window.contextMenu("project wide"))
+        assertEquals(listOf("Minimize"), window.contextMenu("Open"))
+        assertEquals(listOf("Minimize"), window.contextMenu("Project  1"))
+        assertEquals(listOf("Navigate", "Mark as Read", "Minimize", "Resolve", "Delete…"), window.contextMenu("project wide"))
     }
 
     fun testTheTitleBarShowsWhoListensAndSubmitsTheRound() {
