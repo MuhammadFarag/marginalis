@@ -90,7 +90,7 @@ class SecondProject private constructor(
             val persisted = MarginalisPersistence.load(project).threads.size
             PlatformTestUtil.waitWithEventsDispatching(
                 "the margin never loaded",
-                { FileEditorManager.getInstance(project).openFiles.any { it is MarginFile } && MarginalisStore.getInstance(project).threads.all().size == persisted },
+                { FileEditorManager.getInstance(project).openFiles.any(MarginFile::isMargin) && MarginalisStore.getInstance(project).threads.all().size == persisted },
                 30,
             )
             return SecondProject(root, project, base, lifetime)

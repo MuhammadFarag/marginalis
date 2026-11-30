@@ -7,6 +7,14 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Updating Marginalis no longer ends with "didn't unload fully, restart
+  advised": the old version now leaves the IDE completely, so the new
+  one runs without a restart. After an IDE restart the Margin tab
+  reopens behind the file you were in, rather than at the position it
+  had.
+
 ## [0.2.11] - 2026-11-14
 
 Thanks to [@schrek1](https://github.com/schrek1) for the Margin tab choice, the plain-text fallback and the keep-open stepping in this release.
