@@ -7,6 +7,26 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Added
+
+- See everything in a file at once. A file with margin threads gets a
+  Marginalis button in its editor tab row, with the file's thread count
+  next to the icon; click it for every thread of the file in one list, from all walkthroughs, loose comments and
+  resolved ones, by line with the resolved ones greyed out at the end.
+  Type to filter, pick one to jump to it. The same list is in the
+  editor's right-click menu and in Find Action.
+- Walk a file's open threads without leaving the editor. Previous and
+  Next arrows, on either side of the Marginalis button in one rounded group so
+  they never blend in with the IDE's own arrows, take you to the open
+  thread above or below the caret, in line order, and open it. They
+  stop at the first and the last one, and you can give them shortcuts
+  through Find Action.
+- The button and its arrows work in diffs too. Open a commit, a pull
+  request or your local changes as a diff, and the tab row counts the
+  threads of the file the diff shows; the arrows and the list take you to
+  a thread right there in the diff, at its line, side by side or unified.
+  Move on to the next file of the diff and the count follows.
+
 ## [0.2.11] - 2026-11-14
 
 Thanks to [@schrek1](https://github.com/schrek1) for the Margin tab choice, the plain-text fallback and the keep-open stepping in this release.
