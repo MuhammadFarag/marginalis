@@ -68,6 +68,8 @@ class MarginToolWindow(private val project: Project, private val disposable: Dis
     class Window(project: Project, parent: Disposable) : ToolWindowHeadlessManagerImpl.MockToolWindow(project) {
         private val lifetime = Disposer.newDisposable(parent, "Marginalis test tool window")
         var actions: List<AnAction> = emptyList()
+        var gearActions: List<AnAction> = emptyList()
+        val allActions: List<AnAction> get() = actions + gearActions
         var shownIcon: Icon? = null
         val titles = mutableListOf<String>()
         val balloons = mutableListOf<String>()
@@ -78,6 +80,9 @@ class MarginToolWindow(private val project: Project, private val disposable: Dis
         override fun getDisposable(): Disposable = lifetime
         override fun setTitleActions(actions: List<AnAction>) {
             this.actions = actions.toList()
+        }
+        override fun setAdditionalGearActions(additionalGearActions: ActionGroup?) {
+            gearActions = additionalGearActions?.getChildren(null)?.filterNot { it is Separator }.orEmpty()
         }
         override fun setIcon(icon: Icon) {
             shownIcon = icon
@@ -303,6 +308,8 @@ class MarginToolWindow(private val project: Project, private val disposable: Dis
         action.templatePresentation.text?.let(::listOf) ?: shownChildren(action as ActionGroup)
     }
 
+    fun gearMenu(): List<String> = window.gearActions.map { it.templatePresentation.text }
+
     fun presence(): List<String> = window.actions.filterIsInstance<ActionGroup>()
         .filter { it.templatePresentation.text == null }
         .flatMap(::shownChildren)
@@ -433,13 +440,13 @@ class MarginToolWindow(private val project: Project, private val disposable: Dis
 
     fun canTurnProjectLive(): Boolean = presented(projectLive()).isEnabled
 
-    private fun projectLive(): ProjectLiveAction = window.actions.filterIsInstance<ProjectLiveAction>().single()
+    private fun projectLive(): ProjectLiveAction = window.allActions.filterIsInstance<ProjectLiveAction>().single()
 
     private fun filterChoices(): List<ToggleAction> =
         (action("Filter") as ActionGroup).getChildren(null).filterIsInstance<ToggleAction>()
 
     fun stop(agentName: String) {
-        val group = window.actions.filterIsInstance<ActionGroup>().single { it.templatePresentation.text == "Stop agents" }
+        val group = window.allActions.filterIsInstance<ActionGroup>().single { it.templatePresentation.text == "Stop agents" }
         check(presented(group).isEnabled) { "Stop agents is greyed out" }
         val stop = group.getChildren(event(group)).single { it.templatePresentation.text == "Stop $agentName" }
         check(presented(stop).isEnabled) { "Stop $agentName is greyed out" }
@@ -448,11 +455,11 @@ class MarginToolWindow(private val project: Project, private val disposable: Dis
     }
 
     fun group(text: String): List<AnAction> {
-        val group = window.actions.filterIsInstance<ActionGroup>().single { it.templatePresentation.text == text }
+        val group = window.allActions.filterIsInstance<ActionGroup>().single { it.templatePresentation.text == text }
         return group.getChildren(event(group)).toList()
     }
 
-    fun action(text: String): AnAction = window.actions.single { action ->
+    fun action(text: String): AnAction = window.allActions.single { action ->
         action.templatePresentation.text == text || run {
             val event = event(action)
             action.update(event)
