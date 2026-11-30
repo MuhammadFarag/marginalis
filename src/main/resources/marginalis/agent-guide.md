@@ -175,6 +175,11 @@ It tells the user you will keep listening, and the plugin remembers it
 for your identity for the session. Without such a harness, leave `stay`
 off: you are a **one-shot** agent.
 
+**Read only the first JSON value of the wait's output.** A harness may
+append its own status line to a background command's output file —
+Claude Code adds `[exited with code 0]` — so a plain `jq` on that file
+fails after printing the result. Use `jq -n 'input | <filter>' <file>`.
+
 `since` is your cursor: the later of the newest `updated_at` and the
 `handed_back_at` from the sweep or wake that started this turn — not
 the timestamp of your own replies. A `comment_list?project=…` listing
