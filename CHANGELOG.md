@@ -34,6 +34,13 @@ History before 0.1.19 lives in git tags.
 - A diff of your local changes in Unified view shows the thread icons
   in its gutter, as the side-by-side view does, and clicking one opens
   the thread there.
+- A narrow Marginalis tool window keeps its title and every header
+  button. Comment on Project, Walkthrough Layout, Expand, Collapse, Select
+  Opened Thread, Make every open thread live, Stop agents, Resolve All and
+  Delete All moved into the window's ⋮ menu; the step arrows, Filter and
+  Submit round stay in the header.
+- In a narrow thread panel, Reply and Agree always show in full; the
+  "⌘⏎ submits" hint shortens first.
 
 ## [0.2.11] - 2026-11-14
 
