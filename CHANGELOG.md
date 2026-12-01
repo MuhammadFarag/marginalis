@@ -7,6 +7,12 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- The 12-hour clock on messages and walkthrough titles speaks the IDE's
+  language. On a system set to another language, an English IDE now
+  shows "6:14 PM" instead of the system's word for afternoon.
+
 ## [0.2.11] - 2026-11-14
 
 Thanks to [@schrek1](https://github.com/schrek1) for the Margin tab choice, the plain-text fallback and the keep-open stepping in this release.

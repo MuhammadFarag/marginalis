@@ -1,5 +1,6 @@
 package dev.marginalis.plugin.settings
 
+import com.intellij.DynamicBundle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -11,7 +12,7 @@ enum class TimeFormat(val stored: String, val label: String) {
 
     fun formatter(): DateTimeFormatter =
         when (this) {
-            TWELVE_HOUR -> DateTimeFormatter.ofPattern("h:mm a")
+            TWELVE_HOUR -> DateTimeFormatter.ofPattern("h:mm a", DynamicBundle.getLocale())
             TWENTY_FOUR_HOUR -> DateTimeFormatter.ofPattern("HH:mm")
             AUTO -> DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         }.withZone(ZoneId.systemDefault())
