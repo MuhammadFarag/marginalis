@@ -7,6 +7,12 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Your threads stay put when the IDE switches Marginalis off right after
+  opening a project, as Settings Sync can do on startup. Before, the
+  saved threads of that project were wiped.
+
 ## [0.2.11] - 2026-11-14
 
 Thanks to [@schrek1](https://github.com/schrek1) for the Margin tab choice, the plain-text fallback and the keep-open stepping in this release.
