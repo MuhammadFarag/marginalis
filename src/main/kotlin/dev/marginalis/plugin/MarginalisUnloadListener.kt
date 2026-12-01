@@ -4,7 +4,6 @@ import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.project.ProjectManager
-import dev.marginalis.plugin.store.MarginalisPersistence
 import dev.marginalis.plugin.store.MarginalisStore
 import dev.marginalis.plugin.ui.FileTurn
 import dev.marginalis.plugin.ui.TextOnlyEditorProvider
@@ -29,7 +28,7 @@ class MarginalisUnloadListener : DynamicPluginListener {
             TextOnlyEditorProvider.closeEveryFileShownAsText(project)
             val store = MarginalisStore.getInstance(project)
             store.syncLines()
-            MarginalisPersistence.save(project, store.snapshot())
+            store.saveNow()
             val ours = store.threads.all().mapNotNull { store.removeMarker(it) } + store.clearFileGlyphs()
             for (marker in ours) {
                 if (marker.isValid) {
