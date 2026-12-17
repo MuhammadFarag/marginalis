@@ -40,23 +40,22 @@ class MarginalisStore(private val project: Project) : Disposable {
 
     private val savePending = AtomicBoolean()
 
-    // Until the startup has read the saved file, this store is empty, and saving it would wipe that file.
     @Volatile
-    private var loaded = false
+    private var savedThreadsRead = false
 
-    fun markLoaded() {
-        loaded = true
+    fun markSavedThreadsRead() {
+        savedThreadsRead = true
         if (threads.all().isNotEmpty()) scheduleSave()
     }
 
-    fun saveNow() {
-        if (loaded) MarginalisPersistence.save(project, snapshot())
+    fun saveIfSavedThreadsRead() {
+        if (savedThreadsRead) MarginalisPersistence.save(project, snapshot())
     }
 
     fun scheduleSave() {
         if (!savePending.compareAndSet(false, true)) return
         AppExecutorUtil.getAppScheduledExecutorService().schedule(
-            { if (savePending.getAndSet(false) && !project.isDisposed) saveNow() },
+            { if (savePending.getAndSet(false) && !project.isDisposed) saveIfSavedThreadsRead() },
             SAVE_COALESCING_MILLIS, TimeUnit.MILLISECONDS,
         )
     }
@@ -153,7 +152,7 @@ class MarginalisStore(private val project: Project) : Disposable {
 
     override fun dispose() {
         handBack.close()
-        if (savePending.getAndSet(false)) saveNow()
+        if (savePending.getAndSet(false)) saveIfSavedThreadsRead()
     }
 
     // Deliberately not persisted: a draft is a thought in progress, not a record.
@@ -161,9 +160,17 @@ class MarginalisStore(private val project: Project) : Disposable {
 
     data class Draft(val text: String, val to: Addressee?)
 
-    // Not persisted either: what you opened, folded or revealed in a thread, kept so a reopened
-    // panel (a walkthrough step you return to) shows it as you left it, for this IDE session.
-    val foldViews = ConcurrentHashMap<String, ThreadFolding.View>()
+    private val foldViewsThisSession = ConcurrentHashMap<String, ThreadFolding.View>()
+
+    fun rememberFoldView(threadId: String, view: ThreadFolding.View) {
+        foldViewsThisSession[threadId] = view
+    }
+
+    fun rememberedFoldView(threadId: String): ThreadFolding.View? = foldViewsThisSession[threadId]
+
+    fun forgetFoldView(threadId: String) {
+        foldViewsThisSession.remove(threadId)
+    }
 
     private val markers = ConcurrentHashMap<String, RangeHighlighter>()
 

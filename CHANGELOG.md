@@ -15,11 +15,19 @@ History before 0.1.19 lives in git tags.
   worktrees included. A project that flips the toggle keeps its own
   choice.
 
+### Changed
+
+- A thread opens the way you left it. The messages you opened or folded
+  and the Fold All or Expand All you chose come back when you return,
+  for example to a walkthrough step you step back to. Replies you have
+  not read still open, and a thread you never touched folds as before.
+  Everything resets when the IDE restarts.
+
 ### Fixed
 
-- Your threads stay put when the IDE switches Marginalis off right after
-  opening a project, as Settings Sync can do on startup. Before, the
-  saved threads of that project were wiped.
+- Your saved threads are kept when the IDE switches Marginalis off right
+  after opening a project, as Settings Sync can do on startup. Before,
+  the saved threads of that project were wiped.
 - The 12-hour clock on messages and walkthrough titles speaks the IDE's
   language. On a system set to another language, an English IDE now
   shows "6:14 PM" instead of the system's word for afternoon.

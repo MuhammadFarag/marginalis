@@ -38,12 +38,12 @@ class MarginalisStartup : ProjectActivity {
                 if (!project.isDisposed) refreshAllIcons(project, store)
             }
         }
-        val loaded = MarginalisPersistence.load(project)
-        store.handBack.restore(loaded.handedBackAt)
-        store.threads.restoreDeletedRelays(loaded.deletedRelays)
-        val persisted = loaded.threads
+        val saved = MarginalisPersistence.load(project)
+        store.handBack.restore(saved.handedBackAt)
+        store.threads.restoreDeletedRelays(saved.deletedRelays)
+        val persisted = saved.threads
         if (persisted.isEmpty()) {
-            store.markLoaded()
+            store.markSavedThreadsRead()
         } else {
             ApplicationManager.getApplication().invokeLater {
                 if (project.isDisposed) return@invokeLater
@@ -51,7 +51,7 @@ class MarginalisStartup : ProjectActivity {
                     rehydrate(project, thread)
                     store.rehydrate(thread)
                 }
-                store.markLoaded()
+                store.markSavedThreadsRead()
                 // Attach assigns solo icons; group shared lines per file.
                 val files = persisted.mapNotNull { it.file }.distinct()
                 files.forEach { MarginalisMarkers.refreshIcons(project, it) }
@@ -122,7 +122,10 @@ class MarginalisStartup : ProjectActivity {
         val marker = store.markerOf(thread)
         when {
             store.threads.byId(thread.id) == null || thread.status is ThreadStatus.Resolved -> {
-                if (store.threads.byId(thread.id) == null) store.drafts.remove(thread.id)
+                if (store.threads.byId(thread.id) == null) {
+                    store.drafts.remove(thread.id)
+                    store.forgetFoldView(thread.id)
+                }
                 if (marker != null) {
                     if (marker.isValid) {
                         DocumentMarkupModel.forDocument(marker.document, project, false)
