@@ -47,6 +47,7 @@ import dev.marginalis.plugin.ui.AvatarGeometries
 import dev.marginalis.plugin.ui.AvatarIcon
 import dev.marginalis.plugin.ui.MarginalisIcons
 import dev.marginalis.plugin.ui.tab.ProjectTab
+import dev.marginalis.plugin.ui.toolwindow.MarginalisToolWindow
 import java.awt.Component
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
@@ -438,11 +439,8 @@ class MarginalisConfigurable : Configurable {
         settings.state.userPicture = userPicture
         Pictures.deleteUnreferenced(edited, userPicture)
         resetPeople()
-        if (bylineSettings() != bylinesBefore || settings.foldingPrefs != foldingBefore || settings.timeFormat != timeFormatBefore ||
-            settings.state.groupConsecutiveStepsByDefault != groupingByDefaultBefore
-        ) {
-            refreshThreads()
-        }
+        if (bylineSettings() != bylinesBefore || settings.foldingPrefs != foldingBefore || settings.timeFormat != timeFormatBefore) refreshThreads()
+        if (settings.state.groupConsecutiveStepsByDefault != groupingByDefaultBefore) MarginalisToolWindow.groupingByDefaultChanged()
         if (settings.projectTabPrefs != tabBefore) ProjectTab.applyPrefs()
         if (settings.state.liveByDefault != liveByDefaultBefore) MarginalisStore.liveByDefaultChanged(settingsWasLive = liveByDefaultBefore)
     }
