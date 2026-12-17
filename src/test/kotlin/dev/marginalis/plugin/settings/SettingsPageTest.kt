@@ -72,6 +72,7 @@ class SettingsPageTest : HttpContractTestCase() {
         assertTrue(page.isTicked("Jump to the next thread after resolving"))
         assertFalse(page.isTicked(STEPS_ACROSS_REVIEW_FILES))
         assertTrue(page.isTicked("Notify when the agent posts elsewhere"))
+        assertFalse(page.isTicked(GROUP_STEPS_BY_DEFAULT))
         assertEquals("Auto (system)", page.chosen(TimeFormat.AUTO))
         assertFalse(page.isModified)
     }
@@ -533,5 +534,6 @@ class SettingsPageTest : HttpContractTestCase() {
         const val ALWAYS_FIRST = "Always show the first message"
         const val ASK_FOR_SUMMARY = "Ask agents to open each reply with a one-line summary"
         const val STEPS_ACROSS_REVIEW_FILES = "Keep walkthrough steps in a pull or merge request review across files (experimental)"
+        const val GROUP_STEPS_BY_DEFAULT = "Group consecutive steps by file by default"
     }
 }

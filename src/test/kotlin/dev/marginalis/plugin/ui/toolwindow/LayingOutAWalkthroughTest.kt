@@ -433,6 +433,41 @@ class LayingOutAWalkthroughTest : ToolWindowTestCase() {
         assertFalse(reopened.groupsConsecutiveSteps)
     }
 
+    fun testGroupingSavedBeforeTheSettingExistedStillGroupsWithTheSettingUnticked() {
+        MarginalisSettings.getInstance().state.groupConsecutiveStepsByDefault = false
+        val savedByThePreviousVersion = """<State><option name="groupConsecutiveSteps" value="true" /></State>"""
+
+        val reopened = ProjectWalkthroughLayout().apply {
+            loadState(XmlSerializer.deserialize(JDOMUtil.load(savedByThePreviousVersion), ProjectWalkthroughLayout.State::class.java))
+        }
+
+        assertTrue(reopened.groupsConsecutiveSteps)
+    }
+
+    fun testSettingsSayAProjectGroupsByDefaultUntilItsToolWindowChooses() {
+        val page = SettingsPage.open(testRootDisposable)
+
+        assertTrue(
+            page.comments().toString(),
+            "A project follows this until you flip Group Consecutive Steps by File in its Marginalis tool window." in page.comments(),
+        )
+    }
+
+    fun testTickingTheSettingRegroupsWithoutTellingEveryThreadItChanged() {
+        returningWalk()
+        openTheToolWindow()
+        var told = 0
+        val watching = store.threads.observe { told++ }
+
+        try {
+            window.rebuiltBy { groupingByDefaultInSettings(true) }
+        } finally {
+            watching.close()
+        }
+
+        assertEquals(0, told)
+    }
+
     fun testCollapseTreatsAGroupOfStepsInAFileAsALevelLikeAGroupOfProjectSteps() {
         projectFirstWalk()
         window.groupConsecutiveStepsByFile(true)
@@ -471,6 +506,8 @@ class LayingOutAWalkthroughTest : ToolWindowTestCase() {
         assertEquals("MarginalisWalkthroughLayout", storage.name)
         assertEquals(listOf(StoragePathMacros.WORKSPACE_FILE), storage.storages.map { it.value })
     }
+
+    private fun openTheToolWindow() = window.settle()
 
     private fun groupingByDefaultInSettings(on: Boolean) {
         val page = SettingsPage.open(testRootDisposable)
