@@ -28,7 +28,7 @@ class MarginalisUnloadListener : DynamicPluginListener {
             TextOnlyEditorProvider.closeEveryFileShownAsText(project)
             val store = MarginalisStore.getInstance(project)
             store.syncLines()
-            store.saveNow()
+            store.saveIfSavedThreadsRead()
             val ours = store.threads.all().mapNotNull { store.removeMarker(it) } + store.clearFileGlyphs()
             for (marker in ours) {
                 if (marker.isValid) {
