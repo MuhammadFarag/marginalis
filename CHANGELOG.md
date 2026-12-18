@@ -7,11 +7,13 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-12-18
+
 ### Added
 
 - Group consecutive steps by file by default. A new setting in
   Settings › Tools › Marginalis turns "Group Consecutive Steps by File"
-  on for every project that hasn't chosen yet, new projects and
+  on for every project that has not chosen yet, new projects and
   worktrees included. A project that flips the toggle keeps its own
   choice.
 - A comment on a selection over several lines now covers the whole block: the agent reads every selected line, and a bar in the gutter marks the lines the thread is about.
@@ -34,7 +36,8 @@ History before 0.1.19 lives in git tags.
   Move on to the next file of the diff and the count follows.
 - Choose whether a file's thread count and arrows show beside the editor
   tabs. Settings › Tools › Marginalis turns them off when you want a
-  quieter tab row. They need a 2026.1 or newer IDE.
+  quieter tab row. They need a 2026.1 or newer IDE, and they do not
+  show yet when the editor tabs are placed on the left.
 - Step past threads whose code is gone. Previous and Next Margin Thread
   in File skip orphaned threads by default, and a setting lets them stop
   there too.
