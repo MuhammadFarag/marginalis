@@ -3,6 +3,9 @@ package dev.marginalis.plugin.store
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
@@ -150,7 +153,11 @@ class MarginalisStore(private val project: Project) : Disposable {
 
     fun snapshot() = ThreadsCodec.Document(threads.all(), handBack.lastAt, threads.deletedRelays)
 
+    @Volatile
+    private var disposed = false
+
     override fun dispose() {
+        disposed = true
         handBack.close()
         if (savePending.getAndSet(false)) saveIfSavedThreadsRead()
     }
@@ -192,7 +199,23 @@ class MarginalisStore(private val project: Project) : Disposable {
         return all
     }
 
+    private val selectionBlocks = ConcurrentHashMap<String, RangeHighlighter>()
+
+    fun setSelectionBlock(thread: CommentThread, highlighter: RangeHighlighter) {
+        selectionBlocks[thread.id] = highlighter
+    }
+
+    fun removeSelectionBlock(thread: CommentThread): RangeHighlighter? = selectionBlocks.remove(thread.id)
+
+    fun clearSelectionBlocks(): List<RangeHighlighter> {
+        val all = selectionBlocks.values.toList()
+        selectionBlocks.clear()
+        return all
+    }
+
     fun markerOf(thread: CommentThread): RangeHighlighter? = markers[thread.id]
+
+    fun hasMarkerIn(document: Document): Boolean = markers.values.any { it.document === document }
 
     fun setMarker(thread: CommentThread, highlighter: RangeHighlighter) {
         markers[thread.id] = highlighter
@@ -203,9 +226,35 @@ class MarginalisStore(private val project: Project) : Disposable {
     fun isDraft(thread: CommentThread): Boolean = threads.byId(thread.id) == null && thread.messages.isEmpty()
 
     fun syncLine(thread: CommentThread): Int? {
-        orphanIfItsCodeIsGone(thread)
+        if (orphanIfItsCodeIsGone(thread)) announceOrphanedLater(thread)
+        return lineFromMarker(thread)
+    }
+
+    fun syncLines() {
+        threads.all().forEach { syncLine(it) }
+    }
+
+    fun syncLinesForSaving() {
+        threads.all().forEach { thread ->
+            orphanIfItsCodeIsGone(thread)
+            lineFromMarker(thread)
+        }
+    }
+
+    fun orphanThreadsWhoseCodeIsGone() {
+        threads.all().filter(::orphanIfItsCodeIsGone).forEach(threads::notifyChanged)
+    }
+
+    private fun lineFromMarker(thread: CommentThread): Int? {
         markers[thread.id]?.let { thread.line = it.document.getLineNumber(it.startOffset) }
         return thread.line
+    }
+
+    private fun announceOrphanedLater(thread: CommentThread) {
+        ApplicationManager.getApplication().invokeLater(
+            { if (threads.byId(thread.id) != null) threads.notifyChanged(thread) },
+            { disposed || project.isDisposed },
+        )
     }
 
     @Synchronized
@@ -218,11 +267,14 @@ class MarginalisStore(private val project: Project) : Disposable {
             endLive(thread)
         }
         markers.remove(thread.id, marker)
+        selectionBlocks.remove(thread.id)?.let(::removeFromMarkup)
         return orphans
     }
 
-    fun syncLines() {
-        threads.all().forEach { syncLine(it) }
+    private fun removeFromMarkup(highlighter: RangeHighlighter) {
+        val removal = { if (highlighter.isValid) DocumentMarkupModel.forDocument(highlighter.document, project, false)?.removeHighlighter(highlighter) }
+        val application = ApplicationManager.getApplication()
+        if (application.isDispatchThread) removal() else application.invokeLater(removal, project.disposed)
     }
 
     companion object {

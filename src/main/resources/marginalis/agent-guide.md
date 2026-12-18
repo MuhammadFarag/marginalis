@@ -331,16 +331,18 @@ standup rather than in a diff.
 
 ## Spans (read-only for you)
 
-A thread may carry `segment {exact, prefix?, suffix?, selection?}`: the user
-selected those exact words within the line. Their gesture was precise;
-address the quoted span specifically, not the line in general. When the
-selection spans several lines, `exact` is its part on the thread's line
-and `selection` carries the whole selected block: answer about the block.
-Above the
-line the same field is provenance instead — the words that sparked a
-comment about the whole file, or the whole project; read them as the
-origin of the thought, not as its subject. Agents cannot create segments —
-`comment_add` anchors to lines.
+A thread may carry `segment {exact, prefix?, suffix?, selection?}`: the
+user selected text, and `exact` is the part of it on the thread's line.
+Their gesture was precise; address the quoted span specifically, not the
+line in general. When the selection spans several lines, `selection`
+holds the whole block, starting at the thread's `line` (only its first
+200 lines when it is longer): answer about the block. Both are the text
+as it read when the thread started; read the file for its current state.
+Above the line the same field is provenance instead — the words that
+sparked a comment about the whole file, or the whole project, with
+`selection` holding the block the user had selected; read them as the
+origin of the thought, not as its subject. Agents cannot create
+segments — `comment_add` anchors to lines.
 
 ## Severity
 

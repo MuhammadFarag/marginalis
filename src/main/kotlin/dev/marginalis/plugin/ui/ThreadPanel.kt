@@ -662,7 +662,6 @@ class ThreadPanel(
                 },
                 BorderLayout.WEST,
             )
-            // In the centre the hint takes only the room Reply and Agree leave, and shortens to "…" in a narrow panel.
             add(
                 JBLabel("⌘⏎ submits").apply {
                     font = JBUI.Fonts.smallFont()
@@ -692,7 +691,7 @@ class ThreadPanel(
 
     private fun quoteIntoReply() {
         val quoted = editor?.selectionModel?.selectedText
-            ?: thread.segment?.exact
+            ?: thread.segment?.let { it.selection.ifEmpty { it.exact } }
             ?: thread.anchorText?.trim()
         if (quoted.isNullOrBlank()) return
         val lang = thread.file?.substringAfterLast('.', "") ?: ""

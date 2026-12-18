@@ -32,6 +32,15 @@ History before 0.1.19 lives in git tags.
   threads of the file the diff shows; the arrows and the list take you to
   a thread right there in the diff, at its line, side by side or unified.
   Move on to the next file of the diff and the count follows.
+- Choose whether a file's thread count and arrows show beside the editor
+  tabs. Settings › Tools › Marginalis turns them off when you want a
+  quieter tab row. They need a 2026.1 or newer IDE.
+- Step past threads whose code is gone. Previous and Next Margin Thread
+  in File skip orphaned threads by default, and a setting lets them stop
+  there too.
+- Count what still needs you. The count beside the editor tabs shows
+  open threads only, and a setting counts every thread in the file
+  instead.
 
 ### Changed
 
@@ -52,6 +61,8 @@ History before 0.1.19 lives in git tags.
 - A diff of your local changes in Unified view shows the thread icons
   in its gutter, as the side-by-side view does, and clicking one opens
   the thread there.
+- A thread moves to Orphaned as soon as you delete its line. Before, it
+  could stay under Open until something else refreshed the list.
 - A narrow Marginalis tool window keeps its title and every header
   button. Comment on Project, Walkthrough Layout, Expand, Collapse, Select
   Opened Thread, Make every open thread live, Stop agents, Resolve All and

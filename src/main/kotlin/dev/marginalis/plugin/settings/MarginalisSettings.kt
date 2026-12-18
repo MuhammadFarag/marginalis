@@ -67,6 +67,12 @@ class MarginalisSettings : PersistentStateComponent<MarginalisSettings.State> {
         var askForSummaryLine: Boolean = true
 
         var keepStepsInReviewAcrossFiles: Boolean = false
+
+        var showThreadsInTabRow: Boolean = true
+
+        var stepsSkipOrphanedThreads: Boolean = true
+
+        var tabRowCountsOpenThreadsOnly: Boolean = true
     }
 
     @Tag("person")
