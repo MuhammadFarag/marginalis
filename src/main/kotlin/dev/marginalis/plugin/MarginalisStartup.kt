@@ -1,7 +1,11 @@
 package dev.marginalis.plugin
 
+import com.intellij.ide.ActivityTracker
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
@@ -35,6 +39,7 @@ class MarginalisStartup : ProjectActivity {
             store.scheduleSave()
         }
         refreshTabOnChange(project, store)
+        orphanOnEdit(project, store)
         store.onLiveChange(store) {
             ApplicationManager.getApplication().invokeLater {
                 if (!project.isDisposed) refreshAllIcons(project, store)
@@ -71,8 +76,23 @@ class MarginalisStartup : ProjectActivity {
         store.threads.all().mapNotNull { it.file }.distinct().forEach { MarginalisMarkers.refreshIcons(project, it) }
     }
 
+    private fun orphanOnEdit(project: Project, store: MarginalisStore) {
+        val orphanCheck = CoalescedEdtRunner(project) { store.orphanThreadsWhoseCodeIsGone() }
+        EditorFactory.getInstance().eventMulticaster.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) {
+                    if (store.hasMarkerIn(event.document)) orphanCheck.request()
+                }
+            },
+            store,
+        )
+    }
+
     private fun refreshTabOnChange(project: Project, store: MarginalisStore) {
-        val refresh = CoalescedEdtRunner(project) { ProjectTab.refreshPresentation(project) }
+        val refresh = CoalescedEdtRunner(project) {
+            ProjectTab.refreshPresentation(project)
+            ActivityTracker.getInstance().inc()
+        }
         store.threads.addListener { refresh.request() }
     }
 
@@ -148,6 +168,7 @@ class MarginalisStartup : ProjectActivity {
                 MarginalisMarkers.attach(project, thread, document)
             }
         }
+        if (store.markerOf(thread) == null) MarginalisMarkers.removeSelectionBlock(project, thread)
         val recoloured = if (store.threads.byId(thread.id) == null && thread.order != null) store.threads.all().mapNotNull { it.file } else emptyList()
         (listOfNotNull(thread.file) + recoloured).distinct().forEach { MarginalisMarkers.refreshIcons(project, it) }
     }

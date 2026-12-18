@@ -1,6 +1,7 @@
 package dev.marginalis.plugin.settings
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.ActivityTracker
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -327,6 +328,23 @@ class MarginalisConfigurable : Configurable {
                     .comment("A project follows this until you flip Group Consecutive Steps by File in its Marginalis tool window.")
                     .bindSelected(state::groupConsecutiveStepsByDefault)
             }
+            group("Threads in a File") {
+                row {
+                    checkBox("Show a file's margin threads in the editor tab row")
+                        .comment("A count of the file's threads with Previous and Next arrows beside the tabs. Needs a 2026.1 or newer IDE.")
+                        .bindSelected(state::showThreadsInTabRow)
+                }
+                row {
+                    checkBox("Count only open threads in the tab row")
+                        .comment("When off, the count includes resolved and orphaned threads.")
+                        .bindSelected(state::tabRowCountsOpenThreadsOnly)
+                }
+                row {
+                    checkBox("Previous and Next Margin Thread in File skip orphaned threads")
+                        .comment("An orphaned thread lost the code it was about. The file's thread list still shows it.")
+                        .bindSelected(state::stepsSkipOrphanedThreads)
+                }
+            }
             row("Time format:") {
                 comboBox(TimeFormat.entries, textListCellRenderer { it?.label })
                     .comment("Message timestamps in thread panels.")
@@ -434,6 +452,7 @@ class MarginalisConfigurable : Configurable {
         val tabBefore = settings.projectTabPrefs
         val liveByDefaultBefore = settings.state.liveByDefault
         val groupingByDefaultBefore = settings.state.groupConsecutiveStepsByDefault
+        val threadsInAFileBefore = threadsInAFileSettings()
         panel?.apply()
         settings.rows = edited
         settings.state.userPicture = userPicture
@@ -443,6 +462,11 @@ class MarginalisConfigurable : Configurable {
         if (settings.state.groupConsecutiveStepsByDefault != groupingByDefaultBefore) MarginalisToolWindow.groupingByDefaultChanged()
         if (settings.projectTabPrefs != tabBefore) ProjectTab.applyPrefs()
         if (settings.state.liveByDefault != liveByDefaultBefore) MarginalisStore.liveByDefaultChanged(settingsWasLive = liveByDefaultBefore)
+        if (threadsInAFileSettings() != threadsInAFileBefore) ActivityTracker.getInstance().inc()
+    }
+
+    private fun threadsInAFileSettings(): List<Boolean> = with(MarginalisSettings.getInstance().state) {
+        listOf(showThreadsInTabRow, tabRowCountsOpenThreadsOnly, stepsSkipOrphanedThreads)
     }
 
     private fun bylineSettings(): List<Any> {
