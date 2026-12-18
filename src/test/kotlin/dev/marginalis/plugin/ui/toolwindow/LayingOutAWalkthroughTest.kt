@@ -34,19 +34,19 @@ class LayingOutAWalkthroughTest : ToolWindowTestCase() {
         }
     }
 
-    fun testTheHeaderDropdownOffersTheLayoutsAndAfterThemTheGrouping() {
+    fun testTheLayoutMenuOffersTheLayoutsAndAfterThemTheGrouping() {
         assertEquals(
             listOf("By Step Number", "By Folder", "By File", "---", "Group Consecutive Steps by File"),
             window.walkthroughLayoutMenu(),
         )
     }
 
-    fun testTheHeaderDropdownSaysWhatItIsFor() {
-        val dropdown = window.presentation("Walkthrough Layout")
+    fun testTheLayoutMenuSaysWhatItIsFor() {
+        val layoutMenu = window.presentation("Walkthrough Layout")
 
-        assertEquals("Lay out each walkthrough's steps by step number, by folder or by file", dropdown.description)
-        assertSame(AllIcons.Actions.GroupBy, dropdown.icon)
-        assertTrue(dropdown.isPopupGroup)
+        assertEquals("Lay out each walkthrough's steps by step number, by folder or by file", layoutMenu.description)
+        assertSame(AllIcons.Actions.GroupBy, layoutMenu.icon)
+        assertTrue(layoutMenu.isPopupGroup)
     }
 
     fun testAFreshProjectListsStepsByStepNumberWithoutGrouping() {

@@ -76,8 +76,8 @@ editable until an agent has read it.
 - **Live threads.** Switch a thread to *Live* (⚡) to go back and forth
   on one item without waiting for the next round: each Submit wakes the
   agent you're answering with that thread alone, and the header shows
-  when it is listening or working. ⚡ in the Marginalis tool window
-  makes the whole project live: every open thread, unless you switch
+  when it is listening or working. ⚡ in the Marginalis tool window's
+  ⋮ menu makes the whole project live: every open thread, unless you switch
   that thread off. Settings → Tools → Marginalis sets the default for
   projects you haven't switched. A live thread's gutter mark carries a
   small ⚡, and so does the Marginalis side-bar icon while the whole
