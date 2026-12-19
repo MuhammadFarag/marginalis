@@ -7,6 +7,12 @@ History before 0.1.19 lives in git tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- A thread near the end of a short file can be scrolled up past any
+  toolbar floating at the bottom of the editor, so its last reply and the
+  reply box are always reachable.
+
 ## [0.2.12] - 2026-12-18
 
 ### Added
