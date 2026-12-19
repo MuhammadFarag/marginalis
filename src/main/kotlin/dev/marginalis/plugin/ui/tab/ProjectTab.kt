@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.vfs.VirtualFile
 import dev.marginalis.core.CommentThread
 import dev.marginalis.core.MarginTabShows
 import dev.marginalis.core.Message
@@ -33,7 +34,7 @@ object ProjectTab {
     }
 
     fun isInFront(project: Project): Boolean =
-        FileEditorManager.getInstance(project).selectedEditor?.file is MarginFile
+        FileEditorManager.getInstance(project).selectedEditor?.file.let(MarginFile::isMargin)
 
     fun refreshPresentation(project: Project) {
         val editors = FileEditorManager.getInstance(project)
@@ -58,16 +59,18 @@ object ProjectTab {
     fun closeEverywhere() {
         for (project in ProjectManager.getInstance().openProjects) {
             if (project.isDisposed) continue
-            val editors = FileEditorManager.getInstance(project)
-            val properties = PropertiesComponent.getInstance(project)
-            val tabs = openTabs(project)
-            properties.setValue(REOPEN_AFTER_RELOAD, tabs.isNotEmpty())
-            properties.setValue(PINNED_BEFORE_RELOAD, isPinned(project))
-            tabs.forEach(editors::closeFile)
+            rememberForNextOpen(project)
+            openTabs(project).forEach(FileEditorManager.getInstance(project)::closeFile)
             val history = EditorHistoryManager.getInstance(project)
-            history.fileList.filterIsInstance<MarginFile>().forEach(history::removeFile)
+            history.fileList.filter(MarginFile::isMargin).forEach(history::removeFile)
         }
         MarginFile.withdraw()
+    }
+
+    private fun rememberForNextOpen(project: Project) {
+        val properties = PropertiesComponent.getInstance(project)
+        properties.setValue(REOPEN_AFTER_RELOAD, openTabs(project).isNotEmpty())
+        properties.setValue(PINNED_BEFORE_RELOAD, isPinned(project))
     }
 
     fun openOnStartup(project: Project) {
@@ -102,6 +105,7 @@ object ProjectTab {
             shown = shownState(project),
         )
         if (closes) openTabs(project).forEach(FileEditorManager.getInstance(project)::closeFile)
+        rememberForNextOpen(project)
     }
 
     class ClosedWhenEmpty : ProjectCloseListener {
@@ -130,8 +134,8 @@ object ProjectTab {
         if (state.reveals == revealsBefore) selected?.let { editors.openFile(it, false, true) }
     }
 
-    private fun openTabs(project: Project): List<MarginFile> =
-        FileEditorManager.getInstance(project).openFiles.filterIsInstance<MarginFile>()
+    private fun openTabs(project: Project): List<VirtualFile> =
+        FileEditorManager.getInstance(project).openFiles.filter(MarginFile::isMargin)
 
     private fun isPinned(project: Project): Boolean {
         val tabs = openTabs(project)
@@ -144,7 +148,7 @@ object ProjectTab {
         else -> TabState.OPEN
     }
 
-    private fun pin(project: Project, tab: MarginFile) =
+    private fun pin(project: Project, tab: VirtualFile) =
         FileEditorManagerEx.getInstanceEx(project).windows
             .filter { it.isFileOpen(tab) }
             .forEach { it.setFilePinned(tab, true) }
